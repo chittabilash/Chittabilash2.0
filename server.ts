@@ -84,8 +84,11 @@ async function startServer() {
       // ADMIN_ID and ADMIN_PASSWORD as private backend environment variables.
       const envAdminId = (process.env.ADMIN_ID || "champak").trim();
       const envAdminPassword = process.env.ADMIN_PASSWORD || "";
-      if (!profile && username === envAdminId && envAdminPassword &&
+      if (!profile && username.toLowerCase() === envAdminId.toLowerCase() && envAdminPassword &&
           timingSafeEqualString(password, envAdminPassword)) {
+        username = envAdminId;
+        profileRef = db.doc(`shops/${SHOP_ID}/staffProfiles/${username}`);
+        credentialRef = db.doc(`shops/${SHOP_ID}/staffCredentials/${username}`);
         const salt = crypto.randomBytes(16).toString("hex");
         const passwordHash = crypto.scryptSync(password, salt, 64).toString("hex");
         const now = FieldValue.serverTimestamp();
