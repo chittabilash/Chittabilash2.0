@@ -265,111 +265,40 @@ export async function verifyOperatorLogin(
   usernameInput: string,
   password: string
 ): Promise<
-  | { ok: true; profile: StaffProfile }
+  | { ok: true; customToken: string; profile: StaffProfile }
   | { ok: false; error: string }
 > {
   const username = usernameInput.trim();
-  if (!/^[a-zA-Z0-9_-]{2,40}$/.test(username)) {
-    return {
-      ok: false,
-      error: "সঠিক ইউজার আইডি দিন (শুধুমাত্র ইংরেজি অক্ষর, সংখ্যা, _ বা -)।",
-    };
+  if (!/^[a-zA-Z0-9_.-]{2,40}$/.test(username)) {
+    return { ok: false, error: "সঠিক ইউজার আইডি দিন (২-৪০ অক্ষর, ইংরেজি অক্ষর, সংখ্যা, _, . বা -)।" };
   }
-
-  const profileRef = doc(db, "shops", SHOP_ID, "staffProfiles", username);
-  const credRef = doc(db, "shops", SHOP_ID, "staffCredentials", username);
-
-  let profileSnap;
-  let credSnap;
   try {
-    [profileSnap, credSnap] = await Promise.all([
-      getDoc(profileRef),
-      getDoc(credRef),
-    ]);
-  } catch (err) {
-    handleFirestoreError(
-      err,
-      OperationType.GET,
-      `shops/${SHOP_ID}/staffProfiles/${username}`
-    );
-  }
-
-  const credData = credSnap.exists() ? credSnap.data() : null;
-  let verifyData: { valid?: boolean; source?: string; error?: string };
-  try {
-    verifyData = await fetchJsonSafe<{
-      valid?: boolean;
-      source?: string;
+    const result = await fetchJsonSafe<{
+      customToken?: string;
+      profile?: { username: string; displayName: string; role: StaffRole };
       error?: string;
-    }>(
-      "/api/auth/verify-password",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username,
-          password,
-          passwordHash: credData?.passwordHash || "",
-          salt: credData?.salt || "",
-        }),
-      },
-      "ইউজার আইডি বা পাসওয়ার্ড ভুল হয়েছে।"
-    );
-  } catch (err) {
-    return {
-      ok: false,
-      error:
-        err instanceof Error
-          ? err.message
-          : "ইউজার আইডি বা পাসওয়ার্ড ভুল হয়েছে।",
-    };
-  }
-
-  if (!verifyData.valid) {
-    return {
-      ok: false,
-      error: verifyData.error || "ইউজার আইডি বা পাসওয়ার্ড ভুল হয়েছে।",
-    };
-  }
-
-  if (profileSnap.exists()) {
-    const d = profileSnap.data();
-    if (d.isActive === false) {
-      return {
-        ok: false,
-        error: "এই ইউজার অ্যাকাউন্টটি অ্যাডমিন দ্বারা নিষ্ক্রিয় করা হয়েছে।",
-      };
+    }>("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    }, "লগইন সার্ভারের সাথে সংযোগ করা যাচ্ছে না।");
+    if (!result.customToken || !result.profile) {
+      return { ok: false, error: result.error || "লগইন সম্পন্ন করা যায়নি।" };
     }
     return {
       ok: true,
+      customToken: result.customToken,
       profile: {
-        username: String(d.username || username),
-        displayName: String(d.displayName || username),
-        role: d.role === "admin" ? "admin" : "staff",
-        isActive: d.isActive !== false,
-        createdBy: String(d.createdBy || "system"),
-      },
-    };
-  }
-
-  // Env-configured admin before first Firestore profile write
-  if (verifyData.source === "env") {
-    return {
-      ok: true,
-      profile: {
-        username,
-        displayName: username,
-        role: "admin",
+        username: result.profile.username,
+        displayName: result.profile.displayName,
+        role: result.profile.role,
         isActive: true,
-        createdBy: "env",
+        createdBy: "server",
       },
     };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "লগইন যাচাই করতে সমস্যা হয়েছে।" };
   }
-
-  return {
-    ok: false,
-    error: "ইউজার প্রোফাইল পাওয়া যায়নি। অনুগ্রহ করে অ্যাডমিনের সাথে যোগাযোগ করুন।",
-  };
 }
 
 export async function createStaffUserInCloud(params: {

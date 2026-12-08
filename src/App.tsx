@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { onAuthStateChanged, User } from "firebase/auth";
+import { getIdTokenResult, onAuthStateChanged, signOut, User } from "firebase/auth";
 import {
   BookOpen,
   CalendarClock,
@@ -26,14 +26,13 @@ import ReportsTab from "./components/ReportsTab";
 import SaleModal from "./components/SaleModal";
 import StockTab from "./components/StockTab";
 import { INITIAL_SHOP_DATA } from "./data/seedData";
-import { auth, testConnection } from "./firebase";
+import { auth } from "./firebase";
 import {
   addCategoryInCloud,
   addExpenseInCloud,
   adjustStockInCloud,
   deleteLedgerEntryInCloud,
   deleteProductInCloud,
-  ensureShopWorkspace,
   importShopDataToCloud,
   receiveDuePaymentInCloud,
   recordSaleInCloud,
@@ -111,7 +110,7 @@ export default function App() {
   const [workspace, setWorkspace] = useState<WorkspaceEnsureResult | null>(
     null
   );
-  const [workspaceLoading, setWorkspaceLoading] = useState(false);
+
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
 
   // Operator session kept strictly in memory (never in localStorage/sessionStorage)
@@ -147,51 +146,47 @@ export default function App() {
   const showToast = (msg: string) => setToastMessage(msg);
 
   useEffect(() => {
-    const unsubAuth = onAuthStateChanged(auth, (user) => {
+    let active = true;
+    const unsubAuth = onAuthStateChanged(auth, async (user) => {
+      if (!active) return;
       setFirebaseUser(user);
-      setAuthReady(true);
+      setWorkspaceError(null);
       if (!user) {
         setWorkspace(null);
-        setWorkspaceError(null);
         setOperatorSession(null);
+        setAuthReady(true);
+        return;
+      }
+      try {
+        const token = await getIdTokenResult(user);
+        const claims = token.claims as Record<string, unknown>;
+        if (claims.shopId !== "roop-o-lekhoni" ||
+            (claims.role !== "admin" && claims.role !== "staff") ||
+            typeof claims.username !== "string") {
+          await signOut(auth);
+          if (active) setWorkspaceError("এই লগইন টোকেনটি চিত্তবিলাস অ্যাপের জন্য বৈধ নয়। আবার লগইন করুন।");
+          return;
+        }
+        if (!active) return;
+        const role = claims.role === "admin" ? "admin" : "staff";
+        setWorkspace({ authorized: true, isFirebaseAdmin: role === "admin", email: "" });
+        setOperatorSession({
+          username: claims.username,
+          displayName: typeof claims.displayName === "string" ? claims.displayName : claims.username,
+          role,
+        });
+      } catch (error) {
+        if (active) {
+          setWorkspace(null);
+          setWorkspaceError(error instanceof Error ? error.message : "লগইন যাচাই করা যায়নি।");
+          await signOut(auth);
+        }
+      } finally {
+        if (active) setAuthReady(true);
       }
     });
-    return () => unsubAuth();
+    return () => { active = false; unsubAuth(); };
   }, []);
-
-  const verifyWorkspace = useCallback(async (user: User) => {
-    setWorkspaceLoading(true);
-    setWorkspaceError(null);
-    try {
-      void testConnection();
-      const result = await ensureShopWorkspace(user);
-      setWorkspace(result);
-    } catch (err) {
-      setWorkspace(null);
-      const raw = err instanceof Error ? err.message : String(err);
-      if (
-        raw.toLowerCase().includes("offline") ||
-        raw.toLowerCase().includes("unavailable") ||
-        raw.toLowerCase().includes("network")
-      ) {
-        setWorkspaceError(
-          "ক্লাউড ডাটাবেসে সংযোগ করতে সাময়িক সমস্যা হচ্ছে। আপনার ইন্টারনেট সংযোগ পরীক্ষা করে 'আবার যাচাই করুন' বোতামে চাপ দিন।"
-        );
-      } else {
-        setWorkspaceError(
-          raw || "দোকানের ক্লাউড ওয়ার্কস্পেস লোড করা যায়নি।"
-        );
-      }
-    } finally {
-      setWorkspaceLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (authReady && firebaseUser) {
-      void verifyWorkspace(firebaseUser);
-    }
-  }, [authReady, firebaseUser, verifyWorkspace]);
 
   // Subscribe to live Firestore updates when workspace + operator login are active
   useEffect(() => {
@@ -426,20 +421,13 @@ export default function App() {
   if (
     !authReady ||
     !firebaseUser ||
-    workspaceLoading ||
     !workspace?.authorized ||
     !operatorSession
   ) {
     return (
       <AuthGate
-        firebaseUser={firebaseUser}
         authReady={authReady}
-        workspace={workspace}
-        workspaceLoading={workspaceLoading}
-        workspaceError={workspaceError}
-        onRetryWorkspace={() => {
-          if (firebaseUser) void verifyWorkspace(firebaseUser);
-        }}
+        authError={workspaceError}
         onOperatorAuthenticated={setOperatorSession}
       />
     );
@@ -568,6 +556,7 @@ export default function App() {
               onClick={() => {
                 setShowAdminModal(false);
                 setOperatorSession(null);
+                void signOut(auth);
               }}
               aria-label="লগআউট"
               title={`লগআউট (${operatorSession.username})`}

@@ -3,7 +3,12 @@ export async function fetchJsonSafe<T = Record<string, unknown>>(
   init?: RequestInit,
   fallbackErrorMsg = "সার্ভারের সাথে সংযোগ করতে সমস্যা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।"
 ): Promise<T> {
-  const response = await fetch(input, init);
+  const apiBase = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+  const requestInput =
+    typeof input === "string" && input.startsWith("/api/")
+      ? `${apiBase}${input}`
+      : input;
+  const response = await fetch(requestInput, init);
   const rawText = await response.text();
   const trimmed = rawText.trim();
 
