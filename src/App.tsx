@@ -462,7 +462,7 @@ export default function App() {
               className="inline-flex items-center gap-2 text-lg sm:text-2xl font-display font-bold tracking-tight text-[#6E0A37] whitespace-nowrap shrink-0 cursor-pointer"
             >
               <img
-                src="/logo-chittabilas.png"
+                src={`${import.meta.env.BASE_URL}logo-chittabilas.png`}
                 alt="চিত্তবিলাস লোগো"
                 referrerPolicy="no-referrer"
                 className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg object-cover border border-[#DFC39D] shrink-0"
