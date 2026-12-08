@@ -59,7 +59,7 @@ async function startServer() {
   // Username/password login: credentials are verified only on the trusted server.
   app.post("/api/auth/login", async (req, res) => {
     try {
-      const username = typeof req.body?.username === "string" ? req.body.username.trim() : "";
+      let username = typeof req.body?.username === "string" ? req.body.username.trim() : "";
       const password = typeof req.body?.password === "string" ? req.body.password : "";
       if (!/^[a-zA-Z0-9_.-]{2,40}$/.test(username) || !password || password.length > 128) {
         res.status(400).json({ error: "সঠিক ইউজার আইডি ও পাসওয়ার্ড দিন।" });
@@ -78,6 +78,7 @@ async function startServer() {
       }
       let profile = profileSnap.exists ? profileSnap.data()! : null;
       let credential = credentialSnap.exists ? credentialSnap.data()! : null;
+      if (profile) username = String(profile.username || username);
 
       // Optional one-time bootstrap: only works when an operator explicitly configures
       // ADMIN_ID and ADMIN_PASSWORD as private backend environment variables.
