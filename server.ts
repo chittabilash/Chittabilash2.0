@@ -4,11 +4,25 @@ import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
 import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
+import { initializeApp as initializeAdminApp, cert, getApps } from "firebase-admin/app";
+import { getAuth as getAdminAuth } from "firebase-admin/auth";
+import { getFirestore as getAdminFirestore, FieldValue } from "firebase-admin/firestore";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT || 3000);
+const SHOP_ID = "roop-o-lekhoni";
+
+function getAdminServices() {
+  if (!getApps().length) {
+    const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+    if (!raw) throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON সার্ভারে সেট করা নেই।");
+    const serviceAccount = JSON.parse(raw);
+    initializeAdminApp({ credential: cert(serviceAccount) });
+  }
+  return { auth: getAdminAuth(), db: getAdminFirestore() };
+}
 
 function timingSafeEqualString(a: string, b: string): boolean {
   const bufA = Buffer.from(a, "utf8");
@@ -19,7 +33,95 @@ function timingSafeEqualString(a: string, b: string): boolean {
 
 async function startServer() {
   const app = express();
+  app.use((req, res, next) => {
+    const allowedOrigin = process.env.APP_ORIGIN || "https://chittabilash.github.io";
+    const origin = req.headers.origin;
+    if (origin === allowedOrigin) {
+      res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
+      res.setHeader("Vary", "Origin");
+      res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+      res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    }
+    if (req.method === "OPTIONS") { res.status(204).end(); return; }
+    next();
+  });
   app.use(express.json({ limit: "15mb" }));
+
+  // Username/password login: credentials are verified only on the trusted server.
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const username = typeof req.body?.username === "string" ? req.body.username.trim() : "";
+      const password = typeof req.body?.password === "string" ? req.body.password : "";
+      if (!/^[a-zA-Z0-9_.-]{2,40}$/.test(username) || !password || password.length > 128) {
+        res.status(400).json({ error: "সঠিক ইউজার আইডি ও পাসওয়ার্ড দিন।" });
+        return;
+      }
+
+      const { auth: adminAuth, db } = getAdminServices();
+      const profileRef = db.doc(`shops/${SHOP_ID}/staffProfiles/${username}`);
+      const credentialRef = db.doc(`shops/${SHOP_ID}/staffCredentials/${username}`);
+      let [profileSnap, credentialSnap] = await Promise.all([profileRef.get(), credentialRef.get()]);
+      let profile = profileSnap.exists ? profileSnap.data()! : null;
+      let credential = credentialSnap.exists ? credentialSnap.data()! : null;
+
+      // Optional one-time bootstrap: only works when an operator explicitly configures
+      // ADMIN_ID and ADMIN_PASSWORD as private backend environment variables.
+      const envAdminId = (process.env.ADMIN_ID || "champak").trim();
+      const envAdminPassword = process.env.ADMIN_PASSWORD || "";
+      if (!profile && username === envAdminId && envAdminPassword &&
+          timingSafeEqualString(password, envAdminPassword)) {
+        const salt = crypto.randomBytes(16).toString("hex");
+        const passwordHash = crypto.scryptSync(password, salt, 64).toString("hex");
+        const now = FieldValue.serverTimestamp();
+        await db.runTransaction(async tx => {
+          const current = await tx.get(profileRef);
+          if (!current.exists) {
+            tx.set(profileRef, {
+              username, displayName: username, role: "admin", isActive: true,
+              createdBy: "server-bootstrap", createdAt: now, updatedAt: now,
+            });
+            tx.set(credentialRef, {
+              username, passwordHash, salt, updatedBy: username, updatedAt: now,
+            });
+          }
+        });
+        [profileSnap, credentialSnap] = await Promise.all([profileRef.get(), credentialRef.get()]);
+        profile = profileSnap.exists ? profileSnap.data()! : null;
+        credential = credentialSnap.exists ? credentialSnap.data()! : null;
+      }
+
+      if (!profile || !credential || profile.isActive === false) {
+        res.status(401).json({ error: profile?.isActive === false
+          ? "এই ইউজার অ্যাকাউন্টটি অ্যাডমিন দ্বারা নিষ্ক্রিয় করা হয়েছে।"
+          : "ইউজার আইডি বা পাসওয়ার্ড ভুল হয়েছে।" });
+        return;
+      }
+      const salt = String(credential.salt || "");
+      const storedHash = String(credential.passwordHash || "");
+      if (salt.length < 16 || storedHash.length !== 128) {
+        res.status(401).json({ error: "এই অ্যাকাউন্টের লগইন তথ্য সঠিক নয়। অ্যাডমিনের সাথে যোগাযোগ করুন।" });
+        return;
+      }
+      const actual = crypto.scryptSync(password, salt, 64);
+      const expected = Buffer.from(storedHash, "hex");
+      if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) {
+        res.status(401).json({ error: "ইউজার আইডি বা পাসওয়ার্ড ভুল হয়েছে।" });
+        return;
+      }
+
+      const role = profile.role === "admin" ? "admin" : "staff";
+      const uid = `shop_${username}`;
+      const customToken = await adminAuth.createCustomToken(uid, {
+        shopId: SHOP_ID, role, username, displayName: String(profile.displayName || username),
+      });
+      res.json({ customToken, profile: {
+        username, displayName: String(profile.displayName || username), role,
+      } });
+    } catch (error) {
+      console.error("Username/password login error:", error);
+      res.status(503).json({ error: "লগইন সার্ভার প্রস্তুত নয়। Firebase Admin Service Account কনফিগারেশন পরীক্ষা করুন।" });
+    }
+  });
 
   app.post("/api/auth/hash-password", (req, res) => {
     try {
