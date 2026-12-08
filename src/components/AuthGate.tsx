@@ -95,11 +95,20 @@ export default function AuthGate({
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (msg.includes("popup-closed-by-user")) {
+      const error = err as { code?: string; message?: string };
+      const code = error.code || "";
+      if (code === "auth/popup-closed-by-user") {
         setGoogleError("Google সাইন-ইন পপআপ বন্ধ করা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।");
+      } else if (code === "auth/unauthorized-domain") {
+        setGoogleError("এই ওয়েবসাইটের ডোমেইন Firebase-এ অনুমোদিত নয়। Firebase Console → Authentication → Settings → Authorized domains-এ chittabilash.github.io যোগ করুন।");
+      } else if (code === "auth/popup-blocked") {
+        setGoogleError("ব্রাউজার Google লগইন পপআপ আটকে দিয়েছে। Chrome-এ পপআপ অনুমতি দিন, অথবা অন্য ব্রাউজারে চেষ্টা করুন।");
+      } else if (code === "auth/operation-not-allowed") {
+        setGoogleError("Firebase Authentication-এ Google provider চালু নেই। Firebase Console → Authentication → Sign-in method থেকে Google চালু করুন।");
+      } else if (code === "auth/network-request-failed") {
+        setGoogleError("নেটওয়ার্ক সংযোগ ব্যর্থ হয়েছে। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।");
       } else {
-        setGoogleError("Google সাইন-ইন করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
+        setGoogleError(`Google সাইন-ইন ব্যর্থ: ${code || error.message || "অজানা ত্রুটি"}`);
       }
     } finally {
       setGoogleBusy(false);
@@ -197,7 +206,7 @@ export default function AuthGate({
       <div className="min-h-screen bg-[#FCF8EE] flex items-center justify-center p-4">
         <div className="bg-[#FFFEFA] border border-[#E7D5BC] rounded-2xl p-8 max-w-sm w-full text-center space-y-3 shadow-sm">
           <img
-            src="/logo-chittabilas.png"
+            src={`${import.meta.env.BASE_URL}logo-chittabilas.png`}
             alt="চিত্তবিলাস লোগো"
             referrerPolicy="no-referrer"
             className="w-16 h-16 rounded-2xl object-cover border border-[#E5C99B] mx-auto"
@@ -223,7 +232,7 @@ export default function AuthGate({
         <div className="bg-[#FFFEFA] border border-[#E7D5BC] rounded-2xl p-6 sm:p-8 max-w-md w-full space-y-6 shadow-sm">
           <div className="space-y-2.5 text-center">
             <img
-              src="/logo-chittabilas.png"
+              src={`${import.meta.env.BASE_URL}logo-chittabilas.png`}
               alt="চিত্তবিলাস লোগো"
               referrerPolicy="no-referrer"
               className="w-24 h-24 rounded-2xl object-cover border border-[#E5C99B] mx-auto shadow-xs"
@@ -322,7 +331,7 @@ export default function AuthGate({
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <img
-              src="/logo-chittabilas.png"
+              src={`${import.meta.env.BASE_URL}logo-chittabilas.png`}
               alt="চিত্তবিলাস লোগো"
               referrerPolicy="no-referrer"
               className="w-12 h-12 rounded-xl object-cover border border-[#E5C99B] shrink-0"
