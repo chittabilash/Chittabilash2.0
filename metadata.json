@@ -1,0 +1,10 @@
+{
+  "name": "রূপ ও লেখনি",
+  "description": "কসমেটিক্স, ইমিটেশন জুয়েলারি, পারফিউম ও স্টেশনারি দোকানের স্মার্ট ইনভেন্টরি, এআই স্ক্যানার, বাকি খাতা ও হিসাব ব্যবস্থাপনা।",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

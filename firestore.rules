@@ -1,0 +1,297 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailDocId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 200 && id.matches('^[a-zA-Z0-9_.+\\-@]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedOwner() {
+      return isSignedIn() && request.auth.token.email in ['champakdal@gmail.com', 'chittabilash@gmail.com'];
+    }
+
+    function isShopMember(shopId) {
+      return isSignedIn() && isValidId(shopId) && (
+        isBootstrappedOwner() ||
+        exists(/databases/$(database)/documents/shops/$(shopId)/members/$(request.auth.uid))
+      );
+    }
+
+    function isShopAdmin(shopId) {
+      return isSignedIn() && isValidId(shopId) && (
+        isBootstrappedOwner() ||
+        (
+          exists(/databases/$(database)/documents/shops/$(shopId)/members/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/shops/$(shopId)/members/$(request.auth.uid)).data.role == 'admin'
+        )
+      );
+    }
+
+    function isValidShop(data) {
+      return data.keys().hasAll(['name', 'ownerUid', 'ownerEmail', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'ownerUid', 'ownerEmail', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMember(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'joinedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'joinedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.role is string && data.role in ['admin', 'staff']
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidAllowedEmail(data) {
+      return data.keys().hasAll(['email', 'role', 'addedBy', 'createdAt'])
+        && data.keys().hasOnly(['email', 'role', 'addedBy', 'createdAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.role == 'staff'
+        && data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStaffProfile(data) {
+      return data.keys().hasAll(['username', 'displayName', 'role', 'isActive', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['username', 'displayName', 'role', 'isActive', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.username is string && data.username.size() >= 2 && data.username.size() <= 40 && data.username.matches('^[a-zA-Z0-9_.-]+$')
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.role is string && data.role in ['admin', 'staff']
+        && data.isActive is bool
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffCredential(data) {
+      return data.keys().hasAll(['username', 'passwordHash', 'salt', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['username', 'passwordHash', 'salt', 'updatedBy', 'updatedAt'])
+        && data.username is string && data.username.size() >= 2 && data.username.size() <= 40 && data.username.matches('^[a-zA-Z0-9_.-]+$')
+        && data.passwordHash is string && data.passwordHash.size() >= 32 && data.passwordHash.size() <= 256
+        && data.salt is string && data.salt.size() >= 16 && data.salt.size() <= 128
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 40
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['name', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['name', 'createdBy', 'createdAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['category', 'brand', 'name', 'buyingPrice', 'sellingPrice', 'stock', 'reorderThreshold', 'monthlySalesVelocity', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['category', 'brand', 'name', 'buyingPrice', 'sellingPrice', 'stock', 'reorderThreshold', 'monthlySalesVelocity', 'expiryDate', 'soldThisMonth', 'aiDemandNote', 'lastSoldBy', 'updatedBy', 'updatedAt'])
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 80
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && data.buyingPrice is number && data.buyingPrice >= 0
+        && data.sellingPrice is number && data.sellingPrice >= 0
+        && data.stock is number && data.stock >= 0
+        && data.reorderThreshold is number && data.reorderThreshold >= 0
+        && data.monthlySalesVelocity is number && data.monthlySalesVelocity >= 0
+        && (!('expiryDate' in data) || (data.expiryDate is string && data.expiryDate.size() == 10 && data.expiryDate.matches('^\\d{4}-\\d{2}-\\d{2}$')))
+        && (!('soldThisMonth' in data) || (data.soldThisMonth is number && data.soldThisMonth >= 0))
+        && (!('aiDemandNote' in data) || (data.aiDemandNote is string && data.aiDemandNote.size() <= 120))
+        && (!('lastSoldBy' in data) || (data.lastSoldBy is string && data.lastSoldBy.size() <= 40))
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 40
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomerDue(data) {
+      return data.keys().hasAll(['customerName', 'phone', 'totalDue', 'lastTransactionDate', 'history', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['customerName', 'phone', 'totalDue', 'lastTransactionDate', 'history', 'updatedBy', 'updatedAt'])
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100
+        && data.phone is string && data.phone.size() <= 30
+        && data.totalDue is number && data.totalDue >= 0
+        && data.lastTransactionDate is string && data.lastTransactionDate.size() >= 1 && data.lastTransactionDate.size() <= 40
+        && data.history is list && data.history.size() <= 100
+        && (data.history.size() == 0 || data.history[0] is map)
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 40
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLedgerEntry(data) {
+      return data.keys().hasAll(['date', 'type', 'title', 'partyOrCategory', 'amount', 'realizedCost', 'soldBy', 'createdAt'])
+        && data.keys().hasOnly(['date', 'type', 'title', 'partyOrCategory', 'amount', 'realizedCost', 'note', 'soldBy', 'productId', 'productName', 'quantity', 'createdAt'])
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 40
+        && data.type is string && data.type in ['cash_sale', 'due_collection', 'expense']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.partyOrCategory is string && data.partyOrCategory.size() >= 1 && data.partyOrCategory.size() <= 100
+        && data.amount is number && data.amount >= 0
+        && data.realizedCost is number && data.realizedCost >= 0
+        && (!('note' in data) || (data.note is string && data.note.size() <= 200))
+        && data.soldBy is string && data.soldBy.size() >= 1 && data.soldBy.size() <= 40
+        && (!('productId' in data) || (data.productId is string && data.productId.size() <= 128))
+        && (!('productName' in data) || (data.productName is string && data.productName.size() <= 140))
+        && (!('quantity' in data) || (data.quantity is number && data.quantity >= 0))
+        && data.createdAt is timestamp;
+    }
+
+    // Startup connection check document
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    match /shops/{shopId} {
+      allow get: if isValidId(shopId) && isShopMember(shopId);
+      allow create: if isValidId(shopId) && isBootstrappedOwner()
+        && isValidShop(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(shopId) && isShopAdmin(shopId)
+        && isValidShop(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']);
+
+      match /members/{memberUid} {
+        allow get: if isValidId(shopId) && isValidId(memberUid) && (
+          (isSignedIn() && request.auth.uid == memberUid) || isShopAdmin(shopId)
+        );
+        allow list: if isValidId(shopId) && isShopAdmin(shopId);
+        allow create: if isValidId(shopId) && isValidId(memberUid) && isValidMember(incoming())
+          && incoming().uid == memberUid
+          && incoming().joinedAt == request.time
+          && (
+            (isBootstrappedOwner() && request.auth.uid == memberUid && incoming().role == 'admin') ||
+            (
+              isSignedIn() && request.auth.uid == memberUid && incoming().role == 'staff'
+              && exists(/databases/$(database)/documents/shops/$(shopId)/allowedEmails/$(request.auth.token.email))
+            )
+          );
+        allow update: if isValidId(shopId) && isValidId(memberUid) && isShopAdmin(shopId)
+          && isValidMember(incoming())
+          && incoming().uid == existing().uid
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['role']);
+        allow delete: if isValidId(shopId) && isValidId(memberUid) && isShopAdmin(shopId) && memberUid != request.auth.uid;
+      }
+
+      match /allowedEmails/{emailId} {
+        allow get: if isValidId(shopId) && isValidEmailDocId(emailId) && (
+          isShopAdmin(shopId) || (isSignedIn() && request.auth.token.email == emailId)
+        );
+        allow list: if isValidId(shopId) && isShopAdmin(shopId);
+        allow create: if isValidId(shopId) && isValidEmailDocId(emailId) && isShopAdmin(shopId)
+          && isValidAllowedEmail(incoming())
+          && incoming().email == emailId
+          && incoming().createdAt == request.time;
+        allow delete: if isValidId(shopId) && isValidEmailDocId(emailId) && isShopAdmin(shopId);
+      }
+
+      match /staffProfiles/{staffId} {
+        allow get: if isValidId(shopId) && isValidId(staffId) && isShopMember(shopId);
+        allow list: if isValidId(shopId) && isShopMember(shopId);
+        allow create: if isValidId(shopId) && isValidId(staffId) && isShopAdmin(shopId)
+          && isValidStaffProfile(incoming())
+          && incoming().username == staffId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(shopId) && isValidId(staffId) && isShopAdmin(shopId)
+          && isValidStaffProfile(incoming())
+          && incoming().username == existing().username
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'isActive', 'updatedAt']);
+        allow delete: if isValidId(shopId) && isValidId(staffId) && isShopAdmin(shopId);
+      }
+
+      match /staffCredentials/{staffId} {
+        allow get: if isValidId(shopId) && isValidId(staffId) && isShopMember(shopId);
+        allow list: if isValidId(shopId) && isShopAdmin(shopId);
+        allow create: if isValidId(shopId) && isValidId(staffId) && isShopAdmin(shopId)
+          && isValidStaffCredential(incoming())
+          && incoming().username == staffId
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(shopId) && isValidId(staffId) && isShopAdmin(shopId)
+          && isValidStaffCredential(incoming())
+          && incoming().username == existing().username
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['passwordHash', 'salt', 'updatedBy', 'updatedAt']);
+        allow delete: if isValidId(shopId) && isValidId(staffId) && isShopAdmin(shopId);
+      }
+
+      match /categories/{categoryId} {
+        allow get: if isValidId(shopId) && isValidId(categoryId) && isShopMember(shopId);
+        allow list: if isValidId(shopId) && isShopMember(shopId);
+        allow create: if isValidId(shopId) && isValidId(categoryId) && isShopMember(shopId)
+          && isValidCategory(incoming())
+          && incoming().createdAt == request.time;
+        allow delete: if isValidId(shopId) && isValidId(categoryId) && isShopAdmin(shopId);
+      }
+
+      match /products/{productId} {
+        allow get: if isValidId(shopId) && isValidId(productId) && isShopMember(shopId);
+        allow list: if isValidId(shopId) && isShopMember(shopId);
+        allow create: if isValidId(shopId) && isValidId(productId) && isShopMember(shopId)
+          && isValidProduct(incoming())
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(shopId) && isValidId(productId) && isShopMember(shopId)
+          && isValidProduct(incoming())
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'category', 'brand', 'name', 'buyingPrice', 'sellingPrice',
+            'stock', 'reorderThreshold', 'monthlySalesVelocity', 'expiryDate',
+            'soldThisMonth', 'aiDemandNote', 'lastSoldBy', 'updatedBy', 'updatedAt'
+          ]);
+        allow delete: if isValidId(shopId) && isValidId(productId) && isShopMember(shopId);
+      }
+
+      match /customerDues/{dueId} {
+        allow get: if isValidId(shopId) && isValidId(dueId) && isShopMember(shopId);
+        allow list: if isValidId(shopId) && isShopMember(shopId);
+        allow create: if isValidId(shopId) && isValidId(dueId) && isShopMember(shopId)
+          && isValidCustomerDue(incoming())
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(shopId) && isValidId(dueId) && isShopMember(shopId)
+          && isValidCustomerDue(incoming())
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'customerName', 'phone', 'totalDue', 'lastTransactionDate',
+            'history', 'updatedBy', 'updatedAt'
+          ]);
+        allow delete: if isValidId(shopId) && isValidId(dueId) && isShopAdmin(shopId);
+      }
+
+      match /ledgerEntries/{entryId} {
+        allow get: if isValidId(shopId) && isValidId(entryId) && isShopMember(shopId);
+        allow list: if isValidId(shopId) && isShopMember(shopId);
+        allow create: if isValidId(shopId) && isValidId(entryId) && isShopMember(shopId)
+          && isValidLedgerEntry(incoming())
+          && incoming().createdAt == request.time;
+        allow delete: if isValidId(shopId) && isValidId(entryId) && isShopMember(shopId);
+      }
+    }
+  }
+}

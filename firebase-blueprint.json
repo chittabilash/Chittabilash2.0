@@ -1,0 +1,230 @@
+{
+  "entities": {
+    "Shop": {
+      "title": "Shop",
+      "description": "Root workspace document for রূপ ও লেখনি shop.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerEmail": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "ownerUid", "ownerEmail", "createdAt", "updatedAt"]
+    },
+    "ShopMember": {
+      "title": "ShopMember",
+      "description": "Authorized Google user session member for a shop.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "role": { "type": "string", "enum": ["admin", "staff"], "maxLength": 16 },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "joinedAt"]
+    },
+    "AllowedEmail": {
+      "title": "AllowedEmail",
+      "description": "Google email addresses invited by Admin to connect their devices.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "role": { "type": "string", "enum": ["staff"], "maxLength": 16 },
+        "addedBy": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "addedBy", "createdAt"]
+    },
+    "StaffProfile": {
+      "title": "StaffProfile",
+      "description": "Shop operator profile created by Admin.",
+      "type": "object",
+      "properties": {
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_.-]+$"
+        },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["admin", "staff"], "maxLength": 16 },
+        "isActive": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "username",
+        "displayName",
+        "role",
+        "isActive",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StaffCredential": {
+      "title": "StaffCredential",
+      "description": "Salted scrypt credential digest for shop operator login.",
+      "type": "object",
+      "properties": {
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_.-]+$"
+        },
+        "passwordHash": { "type": "string", "minLength": 32, "maxLength": 256 },
+        "salt": { "type": "string", "minLength": 16, "maxLength": 128 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["username", "passwordHash", "salt", "updatedBy", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Shared product category synced across all shop operators.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "createdBy", "createdAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Shop inventory item synced across all users.",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "buyingPrice": { "type": "number" },
+        "sellingPrice": { "type": "number" },
+        "stock": { "type": "number" },
+        "reorderThreshold": { "type": "number" },
+        "monthlySalesVelocity": { "type": "number" },
+        "expiryDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "soldThisMonth": { "type": "number" },
+        "aiDemandNote": { "type": "string", "maxLength": 120 },
+        "lastSoldBy": { "type": "string", "maxLength": 40 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "category",
+        "brand",
+        "name",
+        "buyingPrice",
+        "sellingPrice",
+        "stock",
+        "reorderThreshold",
+        "monthlySalesVelocity",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "CustomerDue": {
+      "title": "CustomerDue",
+      "description": "Customer credit/due ledger record with bounded history.",
+      "type": "object",
+      "properties": {
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "totalDue": { "type": "number" },
+        "lastTransactionDate": { "type": "string", "maxLength": 40 },
+        "history": { "type": "array" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "customerName",
+        "phone",
+        "totalDue",
+        "lastTransactionDate",
+        "history",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "LedgerEntry": {
+      "title": "LedgerEntry",
+      "description": "Accounts ledger entry (cash sale, due collection, expense) with seller attribution.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "type": {
+          "type": "string",
+          "enum": ["cash_sale", "due_collection", "expense"],
+          "maxLength": 24
+        },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "partyOrCategory": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "amount": { "type": "number" },
+        "realizedCost": { "type": "number" },
+        "note": { "type": "string", "maxLength": 200 },
+        "soldBy": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "productId": { "type": "string", "maxLength": 128 },
+        "productName": { "type": "string", "maxLength": 140 },
+        "quantity": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "date",
+        "type",
+        "title",
+        "partyOrCategory",
+        "amount",
+        "realizedCost",
+        "soldBy",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/shops/{shopId}": {
+      "schema": { "$ref": "#/entities/Shop" },
+      "description": "Shop workspace root document"
+    },
+    "/shops/{shopId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/ShopMember" },
+      "description": "Authorized Google Auth members for the shop"
+    },
+    "/shops/{shopId}/allowedEmails/{emailId}": {
+      "schema": { "$ref": "#/entities/AllowedEmail" },
+      "description": "Google emails authorized by Admin to join the shop"
+    },
+    "/shops/{shopId}/staffProfiles/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffProfile" },
+      "description": "Shop operator profiles managed by Admin"
+    },
+    "/shops/{shopId}/staffCredentials/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffCredential" },
+      "description": "Salted password hashes for shop operators"
+    },
+    "/shops/{shopId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Shared categories visible to all shop operators"
+    },
+    "/shops/{shopId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Shared shop inventory products"
+    },
+    "/shops/{shopId}/customerDues/{dueId}": {
+      "schema": { "$ref": "#/entities/CustomerDue" },
+      "description": "Shared customer credit/due records"
+    },
+    "/shops/{shopId}/ledgerEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/LedgerEntry" },
+      "description": "Shared accounts ledger with seller attribution"
+    }
+  }
+}

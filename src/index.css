@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'Hind Siliguri', system-ui, -apple-system, sans-serif;
+    --font-display: 'Noto Serif Bengali', 'Hind Siliguri', Georgia, serif;
+    --font-mono: 'JetBrains Mono', monospace;
+    --brand-plum: #8B0D47;
+    --brand-magenta: #B5135B;
+    --brand-gold: #D49317;
+    --brand-ivory: #FCF8EE;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #FCF8EE;
+    color: #2A121E;
+  }
+
+  h1, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
