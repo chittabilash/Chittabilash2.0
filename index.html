@@ -30,7 +30,54 @@
     />
   </head>
   <body class="bg-[#FCF8EE] text-[#2A121E] antialiased selection:bg-[#8B0D47] selection:text-white">
-    <div id="root"></div>
+    <div id="root">
+      <div style="min-height:100vh;display:grid;place-items:center;padding:24px;background:#FCF8EE;color:#6E0A37;font-family:system-ui,sans-serif;text-align:center">
+        <div>
+          <h1 style="font-size:24px;margin:0 0 8px">চিত্তবিলাস</h1>
+          <p style="margin:0">অ্যাপ লোড হচ্ছে... অনুগ্রহ করে অপেক্ষা করুন।</p>
+        </div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        function showBootError(message) {
+          var root = document.getElementById("root");
+          if (!root) return;
+          root.innerHTML = "";
+          var panel = document.createElement("div");
+          panel.style.cssText = "min-height:100vh;box-sizing:border-box;display:grid;place-items:center;padding:24px;background:#FCF8EE;color:#2A121E;font-family:system-ui,sans-serif";
+          var content = document.createElement("div");
+          content.style.cssText = "max-width:560px;width:100%;padding:24px;background:#fff;border:1px solid #e7d5bc;border-radius:16px";
+          var title = document.createElement("h1");
+          title.textContent = "চিত্তবিলাস লোড হতে সমস্যা হচ্ছে";
+          title.style.cssText = "font-size:20px;color:#8B0D47;margin:0 0 12px";
+          var detail = document.createElement("pre");
+          detail.textContent = message || "অজানা JavaScript ত্রুটি";
+          detail.style.cssText = "white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#5c3d4b";
+          var hint = document.createElement("p");
+          hint.textContent = "এই বার্তাটির স্ক্রিনশট ডেভেলপারকে পাঠান।";
+          hint.style.cssText = "font-size:13px;color:#6b4c5a;margin:16px 0 0";
+          content.appendChild(title);
+          content.appendChild(detail);
+          content.appendChild(hint);
+          panel.appendChild(content);
+          root.appendChild(panel);
+        }
+        window.addEventListener("error", function (event) {
+          showBootError(event.message || (event.filename ? event.filename + ":" + event.lineno : "স্ক্রিপ্ট লোড করা যায়নি"));
+        });
+        window.addEventListener("unhandledrejection", function (event) {
+          var reason = event.reason;
+          showBootError(reason && reason.message ? reason.message : String(reason || "অজানা Promise ত্রুটি"));
+        });
+        window.setTimeout(function () {
+          var root = document.getElementById("root");
+          if (root && root.textContent.indexOf("অ্যাপ লোড হচ্ছে") !== -1) {
+            showBootError("অ্যাপের JavaScript ১৫ সেকেন্ডের মধ্যে চালু হয়নি। নেটওয়ার্ক বা JavaScript bundle লোডিং সমস্যা হতে পারে।");
+          }
+        }, 15000);
+      })();
+    </script>
     <script type="module" src="./src/main.tsx"></script>
   </body>
 </html>
