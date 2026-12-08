@@ -23,29 +23,30 @@ service cloud.firestore {
       return resource.data;
     }
 
+    // Only server-issued Firebase custom tokens for this shop are accepted.
     function isSignedIn() {
-      return request.auth != null && request.auth.token.email_verified == true;
+      return request.auth != null && request.auth.token.shopId == 'roop-o-lekhoni';
+    }
+
+    function hasActiveStaffProfile(shopId) {
+      return isSignedIn()
+        && request.auth.token.shopId == shopId
+        && request.auth.token.username is string
+        && exists(/databases/$(database)/documents/shops/$(shopId)/staffProfiles/$(request.auth.token.username))
+        && get(/databases/$(database)/documents/shops/$(shopId)/staffProfiles/$(request.auth.token.username)).data.isActive == true;
     }
 
     function isBootstrappedOwner() {
-      return isSignedIn() && request.auth.token.email in ['champakdal@gmail.com', 'chittabilash@gmail.com'];
+      return isSignedIn() && request.auth.token.role == 'admin' && hasActiveStaffProfile('roop-o-lekhoni');
     }
 
     function isShopMember(shopId) {
-      return isSignedIn() && isValidId(shopId) && (
-        isBootstrappedOwner() ||
-        exists(/databases/$(database)/documents/shops/$(shopId)/members/$(request.auth.uid))
-      );
+      return isValidId(shopId) && hasActiveStaffProfile(shopId);
     }
 
     function isShopAdmin(shopId) {
-      return isSignedIn() && isValidId(shopId) && (
-        isBootstrappedOwner() ||
-        (
-          exists(/databases/$(database)/documents/shops/$(shopId)/members/$(request.auth.uid)) &&
-          get(/databases/$(database)/documents/shops/$(shopId)/members/$(request.auth.uid)).data.role == 'admin'
-        )
-      );
+      return isValidId(shopId) && hasActiveStaffProfile(shopId)
+        && request.auth.token.role == 'admin';
     }
 
     function isValidShop(data) {
@@ -228,7 +229,8 @@ service cloud.firestore {
       }
 
       match /staffCredentials/{staffId} {
-        allow get: if isValidId(shopId) && isValidId(staffId) && isShopMember(shopId);
+        // Password hashes are server-only; clients must never read them.
+        allow get: if isValidId(shopId) && isValidId(staffId) && isShopAdmin(shopId);
         allow list: if isValidId(shopId) && isShopAdmin(shopId);
         allow create: if isValidId(shopId) && isValidId(staffId) && isShopAdmin(shopId)
           && isValidStaffCredential(incoming())
