@@ -15,13 +15,21 @@ const PORT = Number(process.env.PORT || 3000);
 const SHOP_ID = "roop-o-lekhoni";
 
 function getAdminServices() {
-  if (!getApps().length) {
+  let app = getApps()[0];
+  if (!app) {
     const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
     if (!raw) throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON সার্ভারে সেট করা নেই।");
     const serviceAccount = JSON.parse(raw);
-    initializeAdminApp({ credential: cert(serviceAccount) });
+    if (serviceAccount.project_id !== "platinum-battery-4drm3") {
+      throw new Error("Firebase service account ভুল project-এর।");
+    }
+    app = initializeAdminApp({ credential: cert(serviceAccount) });
   }
-  return { auth: getAdminAuth(), db: getAdminFirestore() };
+  return {
+    auth: getAdminAuth(app),
+    // This app uses the named AI Studio Firestore database, not (default).
+    db: getAdminFirestore(app, "ai-studio-ef747773-e84b-4866-9e86-1fe768c77719"),
+  };
 }
 
 function timingSafeEqualString(a: string, b: string): boolean {
@@ -46,6 +54,7 @@ async function startServer() {
     next();
   });
   app.use(express.json({ limit: "15mb" }));
+  app.get("/api/health", (_req, res) => res.json({ ok: true, service: "chittabilash-api" }));
 
   // Username/password login: credentials are verified only on the trusted server.
   app.post("/api/auth/login", async (req, res) => {
@@ -58,9 +67,15 @@ async function startServer() {
       }
 
       const { auth: adminAuth, db } = getAdminServices();
-      const profileRef = db.doc(`shops/${SHOP_ID}/staffProfiles/${username}`);
-      const credentialRef = db.doc(`shops/${SHOP_ID}/staffCredentials/${username}`);
+      let profileRef = db.doc(`shops/${SHOP_ID}/staffProfiles/${username}`);
+      let credentialRef = db.doc(`shops/${SHOP_ID}/staffCredentials/${username}`);
       let [profileSnap, credentialSnap] = await Promise.all([profileRef.get(), credentialRef.get()]);
+      // Existing IDs are case-sensitive in Firestore; accept case-insensitive entry too.
+      if (!profileSnap.exists && username.toLowerCase() !== username) {
+        profileRef = db.doc(`shops/${SHOP_ID}/staffProfiles/${username.toLowerCase()}`);
+        credentialRef = db.doc(`shops/${SHOP_ID}/staffCredentials/${username.toLowerCase()}`);
+        [profileSnap, credentialSnap] = await Promise.all([profileRef.get(), credentialRef.get()]);
+      }
       let profile = profileSnap.exists ? profileSnap.data()! : null;
       let credential = credentialSnap.exists ? credentialSnap.data()! : null;
 
