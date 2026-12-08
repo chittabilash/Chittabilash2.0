@@ -46,7 +46,8 @@ service cloud.firestore {
 
     function isShopAdmin(shopId) {
       return isValidId(shopId) && hasActiveStaffProfile(shopId)
-        && request.auth.token.role == 'admin';
+        && request.auth.token.role == 'admin'
+        && get(/databases/$(database)/documents/shops/$(shopId)/staffProfiles/$(request.auth.token.username)).data.role == 'admin';
     }
 
     function isValidShop(data) {
