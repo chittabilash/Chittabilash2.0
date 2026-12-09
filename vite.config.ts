@@ -5,8 +5,8 @@ import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
-// GitHub Pages project site: https://<owner>.github.io/<repository>/
-const base = '/Chittabilash2.0/';
+// GitHub Pages project site uses /Chittabilash2.0/, while AI Studio / Render serves from /
+const base = process.env.GITHUB_ACTIONS === 'true' ? '/Chittabilash2.0/' : '/';
 
 export default defineConfig(() => {
   return {
