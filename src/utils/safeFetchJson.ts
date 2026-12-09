@@ -22,6 +22,19 @@ export async function fetchJsonSafe<T = Record<string, unknown>>(
   fallbackErrorMsg = "সার্ভারের সাথে সংযোগ করতে সমস্যা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।"
 ): Promise<T> {
   const apiBase = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+  if (
+    !apiBase &&
+    typeof input === "string" &&
+    input.startsWith("/api/") &&
+    typeof window !== "undefined" &&
+    window.location.hostname.endsWith("github.io")
+  ) {
+    throw new ApiFetchError(
+      "GitHub Pages শুধুমাত্র ফ্রন্টএন্ড হোস্ট করে — ব্যাকএন্ড সার্ভার (VITE_API_BASE_URL) সংযুক্ত নয়। GitHub Actions Variables-এ আপনার ব্যাকএন্ড URL যোগ করুন অথবা AI Studio থেকে Publish করা লিংক ব্যবহার করুন।",
+      503,
+      null
+    );
+  }
   const requestInput =
     typeof input === "string" && input.startsWith("/api/")
       ? `${apiBase}${input}`

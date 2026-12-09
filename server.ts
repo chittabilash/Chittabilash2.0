@@ -32,15 +32,21 @@ import { Product, ShopDataState, StaffRole } from "./src/types.ts";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = 3000;
+const PORT =
+  process.env.RENDER === "true" && process.env.PORT
+    ? Number(process.env.PORT)
+    : 3000;
 
 async function startServer() {
   const app = express();
+  const allowedOrigins = (process.env.APP_ORIGIN || "")
+    .split(",")
+    .map((o) => o.trim().replace(/\/$/, ""))
+    .filter(Boolean);
   app.use((req, res, next) => {
-    const allowedOrigin = process.env.APP_ORIGIN;
-    const origin = req.headers.origin;
-    if (allowedOrigin && origin === allowedOrigin) {
-      res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
+    const origin = (req.headers.origin || "").replace(/\/$/, "");
+    if (origin && allowedOrigins.includes(origin)) {
+      res.setHeader("Access-Control-Allow-Origin", req.headers.origin as string);
       res.setHeader("Vary", "Origin");
       res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
       res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
